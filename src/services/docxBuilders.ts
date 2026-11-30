@@ -30,7 +30,7 @@ import { formatStudentDisplayName } from '../utils/nameNormalizer';
 
 export const FONT_FAMILY = 'Times New Roman';
 
-const TABLE_BORDERS = {
+export const TABLE_BORDERS = {
   top: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
   bottom: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
   left: { style: BorderStyle.SINGLE, size: 4, color: '000000' },
@@ -54,7 +54,7 @@ export function makeRun(
   });
 }
 
-function makeParagraph(
+export function makeParagraph(
   lines: string[],
   sizePt: number,
   align: 'center' | 'left',
@@ -72,7 +72,7 @@ function makeParagraph(
   });
 }
 
-function makeCell(
+export function makeCell(
   paragraphs: Paragraph[],
   widthTwips: number,
   metrics: A4LayoutMetrics,

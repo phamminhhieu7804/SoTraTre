@@ -11,6 +11,8 @@ export interface StudentRecord {
   parentPhone?: string;
 }
 
+export type FormLayoutMode = 'weekly' | 'daily';
+
 export interface ClassConfig {
   id: string;
   className: string;
@@ -19,6 +21,7 @@ export interface ClassConfig {
   spareRows: number;
   normalizeTitleCase: boolean;
   fillPlaceholderOnEmpty: boolean;
+  formMode?: FormLayoutMode;
   students: StudentRecord[];
   updatedAt: string;
 }
@@ -88,6 +91,7 @@ export interface DocxExportOptions {
   multiDayEnabled: boolean;
   multiDayCount: number;
   fillPlaceholderOnEmpty: boolean;
+  formMode?: FormLayoutMode;
 }
 
 export interface DaySheetPayload {
