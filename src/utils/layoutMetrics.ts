@@ -1,13 +1,40 @@
-/** A4 Landscape geometry and weekly 5-day column scaling calculator. */
+/** A4 geometry and layout metrics for both Weekly (Landscape) and Daily (Portrait) forms. */
 
-import type { A4LayoutMetrics } from '../types';
+import type { A4LayoutMetrics, FormLayoutMode } from '../types';
 
+export const A4_PORTRAIT_WIDTH_MM = 210;
+export const A4_PORTRAIT_HEIGHT_MM = 297;
 export const A4_LANDSCAPE_WIDTH_MM = 297;
 export const A4_LANDSCAPE_HEIGHT_MM = 210;
 export const MM_TO_TWIPS = 56.6929;
 export const PT_TO_HALF_PT = 2;
 export const TIME_PLACEHOLDER = '......h......';
 export const WEEKLY_DAY_COUNT = 5;
+
+export interface DailyColumnSpec {
+  key: string;
+  label: string;
+  subLabel?: string;
+  widthPercent: number;
+  align: 'center' | 'left';
+}
+
+/** 7-column 1-day A4 Portrait form structure. */
+export const DAILY_REGISTER_COLUMNS: readonly DailyColumnSpec[] = [
+  { key: 'index', label: 'TT', widthPercent: 5, align: 'center' },
+  { key: 'name', label: 'Họ và tên trẻ', widthPercent: 30, align: 'left' },
+  { key: 'dropOff', label: 'Thời gian\nđón trẻ', widthPercent: 12, align: 'center' },
+  { key: 'pickUp', label: 'Thời gian\ntrả trẻ', widthPercent: 12, align: 'center' },
+  {
+    key: 'parent',
+    label: 'Phụ huynh đón',
+    subLabel: '(ký và ghi rõ họ\nvà tên)',
+    widthPercent: 16,
+    align: 'center',
+  },
+  { key: 'teacher', label: 'Giáo viên ký', widthPercent: 17, align: 'center' },
+  { key: 'note', label: 'Ghi\nchú', widthPercent: 8, align: 'left' },
+];
 
 export interface WeeklySubColumnSpec {
   key: 'time' | 'parent' | 'teacher' | 'note';
@@ -16,10 +43,7 @@ export interface WeeklySubColumnSpec {
   align: 'center' | 'left';
 }
 
-export const WEEKLY_FIXED_WIDTHS_MM = {
-  index: 6.5,
-  name: 52.5,
-} as const;
+export const WEEKLY_FIXED_WIDTHS_MM = { index: 6.5, name: 52.5 } as const;
 
 /** Four sub-columns repeated for each of the 5 days in the weekly form. */
 export const WEEKLY_DAY_SUBCOLUMNS: readonly WeeklySubColumnSpec[] = [
@@ -33,17 +57,34 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function selectLandscapeTypography(totalRows: number): {
-  fontSizePt: number;
-  timeFontSizePt: number;
-  headerFontSizePt: number;
-  titleFontSizePt: number;
-  schoolFontSizePt: number;
-  dateFontSizePt: number;
-  pageMarginMm: number;
-  cellPaddingYpx: number;
-  cellPaddingTwips: number;
-} {
+function selectDailyTypography(totalRows: number) {
+  if (totalRows <= 18) {
+    return {
+      fontSizePt: 14.5,
+      timeFontSizePt: 14.5,
+      headerFontSizePt: 12.5,
+      titleFontSizePt: 17,
+      schoolFontSizePt: 14.5,
+      dateFontSizePt: 13.5,
+      pageMarginMm: 10,
+      cellPaddingYpx: 3,
+      cellPaddingTwips: 35,
+    };
+  }
+  return {
+    fontSizePt: 14,
+    timeFontSizePt: 14,
+    headerFontSizePt: 12,
+    titleFontSizePt: 16,
+    schoolFontSizePt: 14,
+    dateFontSizePt: 13,
+    pageMarginMm: 8,
+    cellPaddingYpx: 1.5,
+    cellPaddingTwips: 18,
+  };
+}
+
+function selectWeeklyTypography(totalRows: number) {
   if (totalRows <= 18) {
     return {
       fontSizePt: 12,
@@ -70,23 +111,25 @@ function selectLandscapeTypography(totalRows: number): {
   };
 }
 
-/**
- * Computes auto-scaled row heights on A4 Landscape so 5 days x all students fit on 1 page.
- */
+/** Computes auto-scaled A4 layout metrics for either 'weekly' (Landscape) or 'daily' (Portrait). */
 export function computeA4LayoutMetrics(
   studentCount: number,
   spareRows: number,
+  mode: FormLayoutMode = 'weekly',
 ): A4LayoutMetrics {
   const totalRows = Math.max(1, studentCount + Math.max(0, spareRows));
-  const style = selectLandscapeTypography(totalRows);
+  const style =
+    mode === 'daily'
+      ? selectDailyTypography(totalRows)
+      : selectWeeklyTypography(totalRows);
 
-  // Top header (~14mm) + 2-row weekly table header (~12mm)
-  const reservedChromeMm = 26;
-  const printableHeightMm = A4_LANDSCAPE_HEIGHT_MM - style.pageMarginMm * 2;
-  const availableBodyMm = printableHeightMm - reservedChromeMm;
+  const pageHeightMm = mode === 'daily' ? A4_PORTRAIT_HEIGHT_MM : A4_LANDSCAPE_HEIGHT_MM;
+  const reservedChromeMm = mode === 'daily' ? 34 : 26;
+  const minRowMm = mode === 'daily' ? 6.6 : 6.2;
+  const availableBodyMm = pageHeightMm - style.pageMarginMm * 2 - reservedChromeMm;
 
   const rawRowMm = availableBodyMm / totalRows;
-  const rowHeightMm = Number(clamp(rawRowMm, 6.2, 10.5).toFixed(2));
+  const rowHeightMm = Number(clamp(rawRowMm, minRowMm, 12).toFixed(2));
   const rowHeightTwips = Math.round(rowHeightMm * MM_TO_TWIPS);
 
   return {
@@ -94,11 +137,21 @@ export function computeA4LayoutMetrics(
     ...style,
     rowHeightMm,
     rowHeightTwips,
-    fitsSinglePage: rawRowMm >= 6.2,
+    fitsSinglePage: rawRowMm >= minRowMm,
   };
 }
 
-/** Returns exact millimeter widths for all 22 columns (2 fixed + 5 days * 4 sub-columns). */
+/** Converts 7 daily column percentages into OOXML twips for A4 Portrait width minus margins. */
+export function computeDailyColumnWidthsTwips(pageMarginMm: number): number[] {
+  const printableTwips = Math.round(
+    (A4_PORTRAIT_WIDTH_MM - pageMarginMm * 2) * MM_TO_TWIPS,
+  );
+  return DAILY_REGISTER_COLUMNS.map((col) =>
+    Math.round((printableTwips * col.widthPercent) / 100),
+  );
+}
+
+/** Returns exact millimeter widths for all 22 weekly columns (2 fixed + 5 days * 4 sub-columns). */
 export function computeWeeklyColumnWidthsMm(pageMarginMm: number): number[] {
   const printableWidthMm = A4_LANDSCAPE_WIDTH_MM - pageMarginMm * 2;
   const baseSum =

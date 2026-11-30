@@ -25,8 +25,9 @@ export function App() {
   const exportOptions: DocxExportOptions = {
     includeCoverPage: false,
     multiDayEnabled: false,
-    multiDayCount: 1,
+    multiDayCount: ws.formMode === 'weekly' ? 5 : 1,
     fillPlaceholderOnEmpty: ws.activeClass.fillPlaceholderOnEmpty,
+    formMode: ws.formMode,
   };
 
   return (
@@ -98,10 +99,13 @@ export function App() {
         <div className="lg:col-span-5 print:w-full">
           <A4PreviewPane
             activeClass={ws.activeClass}
+            formMode={ws.formMode}
             dateSelection={ws.dateSelection}
+            entries={ws.entries}
             weeklyDays={ws.weeklyDays}
             metrics={ws.metrics}
             fillPlaceholderOnEmpty={ws.activeClass.fillPlaceholderOnEmpty}
+            onChangeFormMode={ws.setFormMode}
           />
         </div>
       </main>

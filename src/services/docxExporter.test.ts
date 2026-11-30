@@ -5,7 +5,7 @@ import type { DaySheetPayload } from '../types';
 import { buildRegisterDocument } from './docxExporter';
 
 describe('docxExporter', () => {
-  it('builds a valid weekly A4 Landscape .docx archive', async () => {
+  it('builds valid .docx archives for both weekly Landscape and daily Portrait modes', async () => {
     const config = createDefaultKindy5Class();
     const days: DaySheetPayload[] = [
       {
@@ -21,17 +21,29 @@ describe('docxExporter', () => {
       },
     ];
 
-    const doc = buildRegisterDocument(config, days, {
+    const weeklyDoc = buildRegisterDocument(config, days, {
       includeCoverPage: false,
       multiDayEnabled: false,
       multiDayCount: 5,
       fillPlaceholderOnEmpty: true,
+      formMode: 'weekly',
+    });
+    const dailyDoc = buildRegisterDocument(config, days, {
+      includeCoverPage: false,
+      multiDayEnabled: false,
+      multiDayCount: 1,
+      fillPlaceholderOnEmpty: true,
+      formMode: 'daily',
     });
 
-    const buffer = await Packer.toBuffer(doc);
-    // DOCX files are ZIP archives starting with "PK"
-    expect(buffer[0]).toBe(0x50);
-    expect(buffer[1]).toBe(0x4b);
-    expect(buffer.byteLength).toBeGreaterThan(2000);
+    const weeklyBuf = await Packer.toBuffer(weeklyDoc);
+    const dailyBuf = await Packer.toBuffer(dailyDoc);
+
+    expect(weeklyBuf[0]).toBe(0x50);
+    expect(weeklyBuf[1]).toBe(0x4b);
+    expect(dailyBuf[0]).toBe(0x50);
+    expect(dailyBuf[1]).toBe(0x4b);
+    expect(weeklyBuf.byteLength).toBeGreaterThan(2000);
+    expect(dailyBuf.byteLength).toBeGreaterThan(2000);
   });
 });

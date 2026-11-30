@@ -18,6 +18,7 @@ import type {
   DateSelection,
   DaySheetPayload,
   DocxExportOptions,
+  FormLayoutMode,
   StudentRecord,
 } from '../types';
 import { formatDateKey, generateConsecutiveDates } from '../utils/dateUtils';
@@ -179,13 +180,22 @@ export function useRegisterWorkspace() {
     [attendance.dateSelection, attendance.dateKey, attendance.entries, savedWeekLogs],
   );
 
+  const formMode: FormLayoutMode = registry.activeClass?.formMode ?? 'weekly';
+
+  const setFormMode = useCallback(
+    (mode: FormLayoutMode) =>
+      registry.updateActiveClass((cls) => ({ ...cls, formMode: mode })),
+    [registry],
+  );
+
   const metrics = useMemo(
     () =>
       computeA4LayoutMetrics(
         registry.activeClass?.students.length ?? 0,
         registry.activeClass?.spareRows ?? 3,
+        formMode,
       ),
-    [registry.activeClass?.students.length, registry.activeClass?.spareRows],
+    [registry.activeClass?.students.length, registry.activeClass?.spareRows, formMode],
   );
 
   const saveCurrentState = useCallback(async () => {
@@ -272,6 +282,8 @@ export function useRegisterWorkspace() {
   return {
     ...registry,
     ...attendance,
+    formMode,
+    setFormMode,
     weeklyDays,
     metrics,
     isExporting,

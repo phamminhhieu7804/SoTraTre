@@ -1,7 +1,7 @@
-/** Date selector (FR-02) and formatting options (FR-05, FR-06) sections. */
+/** Date selector (FR-02) and formatting options (FR-05, layout mode) sections. */
 
 import { Calendar, Eraser } from 'lucide-react';
-import type { ClassConfig, DateSelection } from '../../types';
+import type { ClassConfig, DateSelection, FormLayoutMode } from '../../types';
 
 export function DateControlSection({
   dateSelection,
@@ -115,8 +115,42 @@ export function FormattingSection({
   activeClass: ClassConfig;
   onUpdateClass: (updater: (prev: ClassConfig) => ClassConfig) => void;
 }) {
+  const mode: FormLayoutMode = activeClass.formMode ?? 'weekly';
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-medium text-slate-700">Kiểu mẫu Word:</span>
+        <div
+          role="group"
+          aria-label="Chọn kiểu mẫu Word 1 tuần hoặc 1 ngày"
+          className="inline-flex rounded border border-slate-300 bg-slate-50 p-0.5 text-xs"
+        >
+          <button
+            type="button"
+            onClick={() => onUpdateClass((c) => ({ ...c, formMode: 'weekly' }))}
+            className={`rounded px-2.5 py-1 ${
+              mode === 'weekly'
+                ? 'bg-[#1e3a5f] font-semibold text-white'
+                : 'text-slate-700 hover:bg-white'
+            }`}
+          >
+            1 tuần (A4 ngang)
+          </button>
+          <button
+            type="button"
+            onClick={() => onUpdateClass((c) => ({ ...c, formMode: 'daily' }))}
+            className={`rounded px-2.5 py-1 ${
+              mode === 'daily'
+                ? 'bg-[#1e3a5f] font-semibold text-white'
+                : 'text-slate-700 hover:bg-white'
+            }`}
+          >
+            1 ngày (A4 dọc)
+          </button>
+        </div>
+      </div>
+
       <div className="flex items-center gap-2">
         <label htmlFor="spare-rows" className="text-xs font-medium text-slate-700">
           Số dòng trống dự phòng:
