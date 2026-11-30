@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+
+@layer base {
+  html,
+  body {
+    font-family:
+      'Inter',
+      'Segoe UI',
+      system-ui,
+      -apple-system,
+      sans-serif;
+  }
+}
+
+.a4-paper-font {
+  font-family: 'Times New Roman', Times, Georgia, serif;
+}
+
+@media print {
+  body {
+    background: #ffffff;
+  }
+}
