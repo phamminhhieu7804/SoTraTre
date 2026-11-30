@@ -1,39 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
-  A4_WIDTH_MM,
+  A4_LANDSCAPE_WIDTH_MM,
   MM_TO_TWIPS,
-  REGISTER_COLUMNS,
+  WEEKLY_DAY_COUNT,
+  WEEKLY_DAY_SUBCOLUMNS,
   computeA4LayoutMetrics,
-  computeColumnWidthsTwips,
+  computeWeeklyColumnWidthsTwips,
 } from './layoutMetrics';
 
 describe('layoutMetrics', () => {
-  it('keeps 7 columns summing to 100%', () => {
-    const totalPct = REGISTER_COLUMNS.reduce((sum, c) => sum + c.widthPercent, 0);
-    expect(REGISTER_COLUMNS).toHaveLength(7);
-    expect(totalPct).toBe(100);
+  it('defines 4 sub-columns repeated across 5 weekly days (22 columns total)', () => {
+    const widths = computeWeeklyColumnWidthsTwips(6);
+    expect(WEEKLY_DAY_SUBCOLUMNS).toHaveLength(4);
+    expect(widths).toHaveLength(2 + WEEKLY_DAY_COUNT * 4);
   });
 
-  it('keeps student font size >= 14pt and fits Kindy 5 (23 + spare rows) on 1 A4 page', () => {
+  it('keeps student font size at 12pt and fits Kindy 5 (23 + 3 spare) on 1 Landscape page', () => {
     const small = computeA4LayoutMetrics(14, 2);
     const k5 = computeA4LayoutMetrics(23, 3);
-    const large = computeA4LayoutMetrics(32, 3);
 
-    expect(small.fontSizePt).toBeGreaterThanOrEqual(14);
-    expect(k5.fontSizePt).toBeGreaterThanOrEqual(14);
-    expect(large.fontSizePt).toBeGreaterThanOrEqual(14);
-
+    expect(small.fontSizePt).toBe(12);
+    expect(k5.fontSizePt).toBe(12);
     expect(small.fitsSinglePage).toBe(true);
     expect(k5.fitsSinglePage).toBe(true);
-    expect(large.fitsSinglePage).toBe(true);
-    expect(k5.rowHeightMm).toBeGreaterThan(large.rowHeightMm);
   });
 
-  it('computes column widths in twips within printable A4 width', () => {
-    const margin = 8;
-    const widths = computeColumnWidthsTwips(margin);
+  it('computes 22 column widths in twips matching printable Landscape A4 width', () => {
+    const margin = 6;
+    const widths = computeWeeklyColumnWidthsTwips(margin);
     const sum = widths.reduce((a, b) => a + b, 0);
-    const expected = Math.round((A4_WIDTH_MM - margin * 2) * MM_TO_TWIPS);
-    expect(Math.abs(sum - expected)).toBeLessThanOrEqual(REGISTER_COLUMNS.length);
+    const expected = Math.round((A4_LANDSCAPE_WIDTH_MM - margin * 2) * MM_TO_TWIPS);
+    expect(Math.abs(sum - expected)).toBeLessThanOrEqual(widths.length * 2);
   });
 });

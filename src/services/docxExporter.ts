@@ -1,10 +1,11 @@
-/** Programmatic Word (.docx) generator producing print-ready A4 sheets in Times New Roman. */
+/** Programmatic Word (.docx) generator producing 1-week A4 Landscape sheets in Times New Roman. */
 
 import {
   AlignmentType,
   BorderStyle,
   Document,
   Packer,
+  PageOrientation,
   Paragraph,
   Table,
   TableCell,
@@ -20,14 +21,18 @@ import type {
   DaySheetPayload,
   DocxExportOptions,
 } from '../types';
-import { buildExportFilename, formatVietnameseDateLine } from '../utils/dateUtils';
 import {
-  A4_HEIGHT_MM,
-  A4_WIDTH_MM,
+  buildExportFilename,
+  buildWeeklyDayHeaders,
+  formatVietnameseDateLine,
+} from '../utils/dateUtils';
+import {
+  A4_LANDSCAPE_HEIGHT_MM,
+  A4_LANDSCAPE_WIDTH_MM,
   MM_TO_TWIPS,
   computeA4LayoutMetrics,
 } from '../utils/layoutMetrics';
-import { buildDayTable, makeRun } from './docxBuilders';
+import { buildWeeklyTable, makeRun } from './docxBuilders';
 
 const NO_BORDERS = {
   top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
@@ -38,13 +43,15 @@ const NO_BORDERS = {
   insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
 } as const;
 
-function buildA4PageProps(marginMm: number) {
+function buildLandscapePageProps(marginMm: number) {
   const marginTwips = Math.round(marginMm * MM_TO_TWIPS);
   return {
     page: {
       size: {
-        width: Math.round(A4_WIDTH_MM * MM_TO_TWIPS),
-        height: Math.round(A4_HEIGHT_MM * MM_TO_TWIPS),
+        // docx swaps width & height automatically when LANDSCAPE is specified
+        width: Math.round(A4_LANDSCAPE_HEIGHT_MM * MM_TO_TWIPS),
+        height: Math.round(A4_LANDSCAPE_WIDTH_MM * MM_TO_TWIPS),
+        orientation: PageOrientation.LANDSCAPE,
       },
       margin: {
         top: marginTwips,
@@ -62,7 +69,7 @@ function buildTopHeaderTable(
   metrics: A4LayoutMetrics,
 ): Table {
   const printableTwips = Math.round(
-    (A4_WIDTH_MM - metrics.pageMarginMm * 2) * MM_TO_TWIPS,
+    (A4_LANDSCAPE_WIDTH_MM - metrics.pageMarginMm * 2) * MM_TO_TWIPS,
   );
   const leftWidth = Math.round(printableTwips * 0.56);
   const rightWidth = printableTwips - leftWidth;
@@ -81,7 +88,7 @@ function buildTopHeaderTable(
             children: [
               new Paragraph({
                 alignment: AlignmentType.LEFT,
-                spacing: { before: 0, after: 40 },
+                spacing: { before: 0, after: 20 },
                 children: [
                   makeRun(schoolName.trim().toUpperCase(), metrics.schoolFontSizePt, {
                     bold: true,
@@ -96,7 +103,7 @@ function buildTopHeaderTable(
             children: [
               new Paragraph({
                 alignment: AlignmentType.RIGHT,
-                spacing: { before: 0, after: 40 },
+                spacing: { before: 0, after: 20 },
                 children: [
                   makeRun(dateText, metrics.dateFontSizePt, {
                     bold: true,
@@ -112,91 +119,49 @@ function buildTopHeaderTable(
   });
 }
 
-function buildCoverSection(config: ClassConfig): ISectionOptions {
-  const school = config.schoolName.trim().toUpperCase() || 'TRƯỜNG MẦM NON';
-  const classTitle = `LỚP: ${config.className.trim().toUpperCase()}`;
-  const yearLine = config.academicYear.trim()
-    ? `NĂM HỌC: ${config.academicYear.trim()}`
-    : '';
-
-  return {
-    properties: buildA4PageProps(20),
-    children: [
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 400, after: 200 },
-        children: [makeRun(school, 15, { bold: true })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 2800, after: 400 },
-        children: [makeRun('SỔ TRẢ TRẺ', 32, { bold: true })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 200, after: 300 },
-        children: [makeRun(classTitle, 20, { bold: true })],
-      }),
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 200, after: 200 },
-        children: [makeRun(yearLine, 14, { italics: true })],
-      }),
-    ],
-  };
-}
-
-function buildDaySection(
+function buildWeeklySection(
   config: ClassConfig,
-  day: DaySheetPayload,
+  days: DaySheetPayload[],
   metrics: A4LayoutMetrics,
   fillPlaceholder: boolean,
 ): ISectionOptions {
+  const startSelection = days[0].dateSelection;
   const classLabel = config.className.trim() || 'Kindy 5';
   const titleText = `Sổ Trả Trẻ - Lớp ${classLabel}`;
-  const dateText = formatVietnameseDateLine(day.dateSelection);
+  const dateText = formatVietnameseDateLine(startSelection);
+  const dayHeaders = buildWeeklyDayHeaders(startSelection);
 
   return {
-    properties: buildA4PageProps(metrics.pageMarginMm),
+    properties: buildLandscapePageProps(metrics.pageMarginMm),
     children: [
       buildTopHeaderTable(config.schoolName, dateText, metrics),
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 60, after: 140 },
+        spacing: { before: 20, after: 80 },
         children: [
           makeRun(titleText, metrics.titleFontSizePt, { bold: true, italics: true }),
         ],
       }),
-      buildDayTable(config, day, metrics, fillPlaceholder),
+      buildWeeklyTable(config, days, dayHeaders, metrics, fillPlaceholder),
     ],
   };
 }
 
-/** Builds the complete docx Document object (exported for testing and blob packing). */
+/** Builds the complete weekly A4 Landscape docx Document object. */
 export function buildRegisterDocument(
   config: ClassConfig,
   days: DaySheetPayload[],
   options: DocxExportOptions,
 ): Document {
   const metrics = computeA4LayoutMetrics(config.students.length, config.spareRows);
-  const sections: ISectionOptions[] = [];
-
-  if (options.includeCoverPage) {
-    sections.push(buildCoverSection(config));
-  }
-
-  for (const day of days) {
-    sections.push(buildDaySection(config, day, metrics, options.fillPlaceholderOnEmpty));
-  }
-
   return new Document({
     creator: 'Sổ Trả Trẻ - Auto-Form to DOCX',
     title: `Sổ Trả Trẻ - ${config.className}`,
-    sections,
+    sections: [buildWeeklySection(config, days, metrics, options.fillPlaceholderOnEmpty)],
   });
 }
 
-/** Generates and triggers browser download of the `.docx` file. */
+/** Generates and triggers browser download of the weekly `.docx` file. */
 export async function exportRegisterToDocx(
   config: ClassConfig,
   days: DaySheetPayload[],
@@ -204,11 +169,7 @@ export async function exportRegisterToDocx(
 ): Promise<string> {
   const doc = buildRegisterDocument(config, days, options);
   const blob = await Packer.toBlob(doc);
-  const filename = buildExportFilename(
-    config.className,
-    days[0].dateSelection,
-    days.length,
-  );
+  const filename = buildExportFilename(config.className, days[0].dateSelection, 5);
   saveAs(blob, filename);
   return filename;
 }

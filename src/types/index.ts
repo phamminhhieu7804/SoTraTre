@@ -64,6 +64,7 @@ export interface ParsedExcelSheet {
 export interface A4LayoutMetrics {
   totalRows: number;
   fontSizePt: number;
+  timeFontSizePt: number;
   headerFontSizePt: number;
   titleFontSizePt: number;
   schoolFontSizePt: number;
@@ -74,6 +75,12 @@ export interface A4LayoutMetrics {
   cellPaddingTwips: number;
   pageMarginMm: number;
   fitsSinglePage: boolean;
+}
+
+export interface WeeklyDayHeader {
+  dayLabel: string;
+  dateSubLabel: string;
+  dateKey: string;
 }
 
 export interface DocxExportOptions {

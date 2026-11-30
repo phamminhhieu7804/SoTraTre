@@ -99,7 +99,7 @@ export function App() {
           <A4PreviewPane
             activeClass={ws.activeClass}
             dateSelection={ws.dateSelection}
-            entries={ws.entries}
+            weeklyDays={ws.weeklyDays}
             metrics={ws.metrics}
             fillPlaceholderOnEmpty={ws.activeClass.fillPlaceholderOnEmpty}
           />

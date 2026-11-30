@@ -1,6 +1,6 @@
 /** Date formatting, time helpers, and multi-day range utilities. */
 
-import type { DateSelection } from '../types';
+import type { DateSelection, WeeklyDayHeader } from '../types';
 
 /** Pads a numeric string or number to 2 digits with leading zero. */
 export function padTwoDigits(value: string | number): string {
@@ -81,6 +81,38 @@ export function generateConsecutiveDates(
       day: padTwoDigits(next.getDate()),
       month: padTwoDigits(next.getMonth() + 1),
       year: String(next.getFullYear()),
+    };
+  });
+}
+
+const WEEKDAY_NAMES_VI = [
+  'Chủ nhật',
+  'Thứ 2',
+  'Thứ 3',
+  'Thứ 4',
+  'Thứ 5',
+  'Thứ 6',
+  'Thứ 7',
+];
+
+/** Builds 5 day column headers for the weekly A4 landscape register. */
+export function buildWeeklyDayHeaders(start: DateSelection): WeeklyDayHeader[] {
+  const isBlank = start.mode === 'blank' || (!start.day.trim() && !start.month.trim());
+
+  if (isBlank) {
+    return ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'].map((label, idx) => ({
+      dayLabel: label,
+      dateSubLabel: 'Ngày ...../.....',
+      dateKey: idx === 0 ? 'blank' : `blank-${idx + 1}`,
+    }));
+  }
+
+  return generateConsecutiveDates(start, 5).map((d) => {
+    const dateObj = new Date(Number(d.year), Number(d.month) - 1, Number(d.day));
+    return {
+      dayLabel: WEEKDAY_NAMES_VI[dateObj.getDay()] ?? 'Thứ 2',
+      dateSubLabel: `Ngày ${d.day}/${d.month}`,
+      dateKey: formatDateKey(d),
     };
   });
 }

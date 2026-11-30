@@ -1,4 +1,4 @@
-/** Hook managing saved classes list, student roster edits, and DOCX export. */
+/** Hook managing saved classes list, weekly 5-day data loading, and DOCX export. */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createDefaultKindy5Class } from '../data/sampleClassK5';
@@ -21,7 +21,7 @@ import type {
   StudentRecord,
 } from '../types';
 import { formatDateKey, generateConsecutiveDates } from '../utils/dateUtils';
-import { computeA4LayoutMetrics } from '../utils/layoutMetrics';
+import { WEEKLY_DAY_COUNT, computeA4LayoutMetrics } from '../utils/layoutMetrics';
 import { useDailyAttendance } from './useDailyAttendance';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -30,23 +30,28 @@ export interface StatusNotice {
   text: string;
 }
 
-async function prepareExportDays(
-  activeClass: ClassConfig,
+function buildWeeklyDays(
   dateSelection: DateSelection,
   dateKey: string,
   entries: Record<string, DailyEntry>,
-  options: DocxExportOptions,
-): Promise<DaySheetPayload[]> {
-  if (!options.multiDayEnabled || options.multiDayCount <= 1) {
-    return [{ dateSelection, entries }];
+  savedLogs: Record<string, Record<string, DailyEntry>>,
+): DaySheetPayload[] {
+  const isBlank =
+    dateSelection.mode === 'blank' ||
+    (!dateSelection.day.trim() && !dateSelection.month.trim());
+
+  if (isBlank) {
+    return Array.from({ length: WEEKLY_DAY_COUNT }, (_, idx) => ({
+      dateSelection,
+      entries: idx === 0 ? entries : {},
+    }));
   }
-  const range = generateConsecutiveDates(dateSelection, options.multiDayCount);
-  const savedMap = await loadDailyLogsForDates(activeClass.id, range.map(formatDateKey));
-  return range.map((d) => {
+
+  return generateConsecutiveDates(dateSelection, WEEKLY_DAY_COUNT).map((d) => {
     const key = formatDateKey(d);
     return {
       dateSelection: d,
-      entries: key === dateKey ? entries : (savedMap[key]?.entries ?? {}),
+      entries: key === dateKey ? entries : (savedLogs[key] ?? {}),
     };
   });
 }
@@ -134,6 +139,9 @@ function useClassRegistry(showNotice: (t: StatusNotice['type'], m: string) => vo
 export function useRegisterWorkspace() {
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState<StatusNotice | null>(null);
+  const [savedWeekLogs, setSavedWeekLogs] = useState<
+    Record<string, Record<string, DailyEntry>>
+  >({});
   const isOnline = useOnlineStatus();
   const showNotice = useCallback(
     (type: StatusNotice['type'], text: string) => setNotice({ type, text }),
@@ -141,6 +149,35 @@ export function useRegisterWorkspace() {
   );
   const registry = useClassRegistry(showNotice);
   const attendance = useDailyAttendance(registry.activeClass);
+
+  useEffect(() => {
+    const cls = registry.activeClass;
+    if (!cls) return;
+    let active = true;
+    const keys = generateConsecutiveDates(attendance.dateSelection, WEEKLY_DAY_COUNT).map(
+      formatDateKey,
+    );
+    loadDailyLogsForDates(cls.id, keys).then((records) => {
+      if (!active) return;
+      const mapped: Record<string, Record<string, DailyEntry>> = {};
+      for (const [k, rec] of Object.entries(records)) mapped[k] = rec.entries;
+      setSavedWeekLogs(mapped);
+    });
+    return () => {
+      active = false;
+    };
+  }, [registry.activeClass, attendance.dateSelection]);
+
+  const weeklyDays = useMemo(
+    () =>
+      buildWeeklyDays(
+        attendance.dateSelection,
+        attendance.dateKey,
+        attendance.entries,
+        savedWeekLogs,
+      ),
+    [attendance.dateSelection, attendance.dateKey, attendance.entries, savedWeekLogs],
+  );
 
   const metrics = useMemo(
     () =>
@@ -210,14 +247,11 @@ export function useRegisterWorkspace() {
           attendance.dateKey,
           attendance.entries,
         );
-        const days = await prepareExportDays(
+        const filename = await exportRegisterToDocx(
           registry.activeClass,
-          attendance.dateSelection,
-          attendance.dateKey,
-          attendance.entries,
+          weeklyDays,
           options,
         );
-        const filename = await exportRegisterToDocx(registry.activeClass, days, options);
         showNotice('success', `Đã xuất file Word: ${filename}`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Lỗi không xác định';
@@ -226,12 +260,19 @@ export function useRegisterWorkspace() {
         setIsExporting(false);
       }
     },
-    [registry.activeClass, attendance, showNotice],
+    [
+      registry.activeClass,
+      attendance.dateKey,
+      attendance.entries,
+      weeklyDays,
+      showNotice,
+    ],
   );
 
   return {
     ...registry,
     ...attendance,
+    weeklyDays,
     metrics,
     isExporting,
     isOnline,
