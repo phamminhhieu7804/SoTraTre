@@ -1,4 +1,4 @@
-/** Low-level docx cell, row, and table builders in Times New Roman. */
+/** Low-level docx cell, row, and weekly 5-day table builders in Times New Roman. */
 
 import {
   AlignmentType,
@@ -13,13 +13,18 @@ import {
   VerticalAlign,
   WidthType,
 } from 'docx';
-import type { A4LayoutMetrics, ClassConfig, DaySheetPayload } from '../types';
+import type {
+  A4LayoutMetrics,
+  ClassConfig,
+  DaySheetPayload,
+  WeeklyDayHeader,
+} from '../types';
 import {
   PT_TO_HALF_PT,
-  REGISTER_COLUMNS,
   TIME_PLACEHOLDER,
-  computeColumnWidthsTwips,
-  type TableColumnSpec,
+  WEEKLY_DAY_COUNT,
+  WEEKLY_DAY_SUBCOLUMNS,
+  computeWeeklyColumnWidthsTwips,
 } from '../utils/layoutMetrics';
 import { formatStudentDisplayName } from '../utils/nameNormalizer';
 
@@ -49,150 +54,234 @@ export function makeRun(
   });
 }
 
-function makeCellParagraph(
+function makeParagraph(
   lines: string[],
   sizePt: number,
   align: 'center' | 'left',
-  bold = false,
+  options: { bold?: boolean; italics?: boolean } = {},
 ): Paragraph {
   const runs: TextRun[] = [];
   lines.forEach((line, idx) => {
     if (idx > 0) runs.push(new TextRun({ break: 1 }));
-    runs.push(makeRun(line, sizePt, { bold }));
+    runs.push(makeRun(line, sizePt, options));
   });
-
   return new Paragraph({
     alignment: align === 'center' ? AlignmentType.CENTER : AlignmentType.LEFT,
-    spacing: { before: 0, after: 0, line: 220 },
+    spacing: { before: 0, after: 0, line: 205 },
     children: runs,
   });
 }
 
-function makeHeaderCell(
-  col: TableColumnSpec,
+function makeCell(
+  paragraphs: Paragraph[],
   widthTwips: number,
   metrics: A4LayoutMetrics,
+  options: {
+    padX?: number;
+    rowSpan?: number;
+    columnSpan?: number;
+  } = {},
 ): TableCell {
-  const runs: TextRun[] = [];
-  col.label.split('\n').forEach((line, idx) => {
-    if (idx > 0) runs.push(new TextRun({ break: 1 }));
-    runs.push(makeRun(line, metrics.headerFontSizePt, { bold: true }));
-  });
-  if (col.subLabel) {
-    col.subLabel.split('\n').forEach((line) => {
-      runs.push(new TextRun({ break: 1 }));
-      runs.push(makeRun(line, metrics.headerFontSizePt - 1.5, { italics: true }));
-    });
-  }
-
+  const padX = options.padX ?? 24;
   return new TableCell({
     width: { size: widthTwips, type: WidthType.DXA },
     verticalAlign: VerticalAlign.CENTER,
-    margins: {
-      top: metrics.cellPaddingTwips,
-      bottom: metrics.cellPaddingTwips,
-      left: 40,
-      right: 40,
-    },
-    children: [
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 0, after: 0, line: 220 },
-        children: runs,
-      }),
-    ],
-  });
-}
-
-function makeBodyCell(
-  text: string,
-  widthTwips: number,
-  metrics: A4LayoutMetrics,
-  align: 'center' | 'left',
-  bold = false,
-): TableCell {
-  const padX = align === 'left' ? 90 : 40;
-  return new TableCell({
-    width: { size: widthTwips, type: WidthType.DXA },
-    verticalAlign: VerticalAlign.CENTER,
+    rowSpan: options.rowSpan,
+    columnSpan: options.columnSpan,
     margins: {
       top: metrics.cellPaddingTwips,
       bottom: metrics.cellPaddingTwips,
       left: padX,
       right: padX,
     },
-    children: [makeCellParagraph(text.split('\n'), metrics.fontSizePt, align, bold)],
+    children: paragraphs,
   });
 }
 
-function buildHeaderRow(colWidths: number[], metrics: A4LayoutMetrics): TableRow {
-  return new TableRow({
-    tableHeader: true,
-    cantSplit: true,
-    children: REGISTER_COLUMNS.map((col, idx) =>
-      makeHeaderCell(col, colWidths[idx], metrics),
-    ),
-  });
-}
-
-function buildBodyRow(
-  rowNumber: number,
-  values: [string, string, string, string, string, string],
+function buildTopGroupHeaderRow(
+  dayHeaders: WeeklyDayHeader[],
   colWidths: number[],
   metrics: A4LayoutMetrics,
 ): TableRow {
-  const cells = [String(rowNumber), ...values];
+  const groupCells = dayHeaders.map((day, idx) => {
+    const start = 2 + idx * 4;
+    const spanWidth = colWidths.slice(start, start + 4).reduce((s, w) => s + w, 0);
+    return makeCell(
+      [
+        makeParagraph([day.dayLabel], metrics.headerFontSizePt, 'center', { bold: true }),
+        makeParagraph([day.dateSubLabel], metrics.headerFontSizePt - 1, 'center', {
+          italics: true,
+        }),
+      ],
+      spanWidth,
+      metrics,
+      { columnSpan: 4 },
+    );
+  });
+
   return new TableRow({
+    tableHeader: true,
     cantSplit: true,
-    height: { value: metrics.rowHeightTwips, rule: HeightRule.ATLEAST },
-    children: REGISTER_COLUMNS.map((col, idx) =>
-      makeBodyCell(cells[idx] ?? '', colWidths[idx], metrics, col.align, idx === 0),
-    ),
+    children: [
+      makeCell(
+        [makeParagraph(['TT'], metrics.headerFontSizePt, 'center', { bold: true })],
+        colWidths[0],
+        metrics,
+        { rowSpan: 2 },
+      ),
+      makeCell(
+        [
+          makeParagraph(['Họ và tên trẻ'], metrics.headerFontSizePt, 'center', {
+            bold: true,
+          }),
+        ],
+        colWidths[1],
+        metrics,
+        { rowSpan: 2 },
+      ),
+      ...groupCells,
+    ],
   });
 }
 
-/** Builds the 7-column A4 register table including student and spare rows. */
-export function buildDayTable(
+function buildSubHeaderRow(colWidths: number[], metrics: A4LayoutMetrics): TableRow {
+  const subCells: TableCell[] = [];
+  for (let d = 0; d < WEEKLY_DAY_COUNT; d++) {
+    WEEKLY_DAY_SUBCOLUMNS.forEach((sub, subIdx) => {
+      const colWidth = colWidths[2 + d * 4 + subIdx];
+      subCells.push(
+        makeCell(
+          [
+            makeParagraph(sub.label.split('\n'), metrics.headerFontSizePt - 1, 'center', {
+              bold: true,
+            }),
+          ],
+          colWidth,
+          metrics,
+          { padX: 16 },
+        ),
+      );
+    });
+  }
+  return new TableRow({ tableHeader: true, cantSplit: true, children: subCells });
+}
+
+function buildDayBlockCells(
+  studentId: string | null,
+  days: DaySheetPayload[],
+  dayIndex: number,
+  colWidths: number[],
+  metrics: A4LayoutMetrics,
+  placeholder: string,
+): TableCell[] {
+  const baseIdx = 2 + dayIndex * 4;
+  const entry = studentId ? days[dayIndex]?.entries[studentId] : undefined;
+  const dropOff = entry?.dropOffTime?.trim() || placeholder;
+  const pickUp = entry?.pickUpTime?.trim() || placeholder;
+  const note = entry?.note?.trim() || '';
+
+  return [
+    makeCell(
+      [makeParagraph([dropOff, pickUp], metrics.timeFontSizePt, 'center')],
+      colWidths[baseIdx],
+      metrics,
+      { padX: 12 },
+    ),
+    makeCell(
+      [makeParagraph([''], metrics.timeFontSizePt, 'center')],
+      colWidths[baseIdx + 1],
+      metrics,
+    ),
+    makeCell(
+      [makeParagraph([''], metrics.timeFontSizePt, 'center')],
+      colWidths[baseIdx + 2],
+      metrics,
+    ),
+    makeCell(
+      [makeParagraph([note], metrics.timeFontSizePt, 'left')],
+      colWidths[baseIdx + 3],
+      metrics,
+      { padX: 20 },
+    ),
+  ];
+}
+
+function buildWeeklyBodyRow(
+  rowNumber: number,
+  studentId: string | null,
+  displayName: string,
+  days: DaySheetPayload[],
+  colWidths: number[],
+  metrics: A4LayoutMetrics,
+  placeholder: string,
+): TableRow {
+  const dayCells = Array.from({ length: WEEKLY_DAY_COUNT }, (_, d) =>
+    buildDayBlockCells(studentId, days, d, colWidths, metrics, placeholder),
+  ).flat();
+
+  return new TableRow({
+    cantSplit: true,
+    height: { value: metrics.rowHeightTwips, rule: HeightRule.ATLEAST },
+    children: [
+      makeCell(
+        [
+          makeParagraph([String(rowNumber)], metrics.fontSizePt, 'center', {
+            bold: true,
+          }),
+        ],
+        colWidths[0],
+        metrics,
+        { padX: 16 },
+      ),
+      makeCell(
+        [makeParagraph([displayName], metrics.fontSizePt, 'left')],
+        colWidths[1],
+        metrics,
+        { padX: 60 },
+      ),
+      ...dayCells,
+    ],
+  });
+}
+
+/** Builds the 22-column weekly 5-day A4 Landscape register table. */
+export function buildWeeklyTable(
   config: ClassConfig,
-  day: DaySheetPayload,
+  days: DaySheetPayload[],
+  dayHeaders: WeeklyDayHeader[],
   metrics: A4LayoutMetrics,
   fillPlaceholder: boolean,
 ): Table {
-  const colWidths = computeColumnWidthsTwips(metrics.pageMarginMm);
+  const colWidths = computeWeeklyColumnWidthsTwips(metrics.pageMarginMm);
   const totalWidth = colWidths.reduce((acc, w) => acc + w, 0);
-  const timePlaceholder = fillPlaceholder ? TIME_PLACEHOLDER : '';
-  const rows: TableRow[] = [buildHeaderRow(colWidths, metrics)];
+  const placeholder = fillPlaceholder ? TIME_PLACEHOLDER : '';
 
-  config.students.forEach((student, idx) => {
-    const entry = day.entries[student.id];
-    const displayName = formatStudentDisplayName(
-      student.rawName,
-      student.nickname,
-      config.normalizeTitleCase,
-    );
-    const dropOff = entry?.dropOffTime?.trim() || timePlaceholder;
-    const pickUp = entry?.pickUpTime?.trim() || timePlaceholder;
-    const note = entry?.note?.trim() || '';
+  const rows: TableRow[] = [
+    buildTopGroupHeaderRow(dayHeaders, colWidths, metrics),
+    buildSubHeaderRow(colWidths, metrics),
+  ];
+
+  const specs: Array<{ id: string | null; name: string }> = config.students.map((s) => ({
+    id: s.id,
+    name: formatStudentDisplayName(s.rawName, s.nickname, config.normalizeTitleCase),
+  }));
+  for (let i = 0; i < config.spareRows; i++) {
+    specs.push({ id: null, name: '' });
+  }
+
+  specs.forEach((spec, idx) => {
     rows.push(
-      buildBodyRow(
+      buildWeeklyBodyRow(
         idx + 1,
-        [displayName, dropOff, pickUp, '', '', note],
+        spec.id,
+        spec.name,
+        days,
         colWidths,
         metrics,
+        placeholder,
       ),
     );
   });
-
-  for (let i = 0; i < config.spareRows; i++) {
-    rows.push(
-      buildBodyRow(
-        config.students.length + i + 1,
-        ['', timePlaceholder, timePlaceholder, '', '', ''],
-        colWidths,
-        metrics,
-      ),
-    );
-  }
 
   return new Table({
     layout: TableLayoutType.FIXED,

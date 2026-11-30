@@ -16,6 +16,11 @@
   font-family: 'Times New Roman', Times, Georgia, serif;
 }
 
+@page {
+  size: A4 landscape;
+  margin: 6mm;
+}
+
 @media print {
   body {
     background: #ffffff;

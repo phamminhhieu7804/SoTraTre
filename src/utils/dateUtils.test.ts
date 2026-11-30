@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildExportFilename,
+  buildWeeklyDayHeaders,
   formatCurrentTimeVi,
   formatDateKey,
   formatVietnameseDateLine,
@@ -65,5 +66,25 @@ describe('dateUtils', () => {
       5,
     );
     expect(multi).toBe('SoTraTre_Kindy5_30-11_den_04-12-2026.docx');
+  });
+
+  it('builds 5 weekly day headers for blank and dated modes', () => {
+    const blankHeaders = buildWeeklyDayHeaders(getBlankDateSelection('2026'));
+    expect(blankHeaders).toHaveLength(5);
+    expect(blankHeaders[0].dayLabel).toBe('Thứ 2');
+    expect(blankHeaders[0].dateSubLabel).toBe('Ngày ...../.....');
+
+    const datedHeaders = buildWeeklyDayHeaders({
+      mode: 'custom',
+      day: '30',
+      month: '11',
+      year: '2026',
+    });
+    expect(datedHeaders[0]).toEqual({
+      dayLabel: 'Thứ 2',
+      dateSubLabel: 'Ngày 30/11',
+      dateKey: '2026-11-30',
+    });
+    expect(datedHeaders[4].dateSubLabel).toBe('Ngày 04/12');
   });
 });

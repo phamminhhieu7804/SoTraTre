@@ -5,30 +5,26 @@ import type { DaySheetPayload } from '../types';
 import { buildRegisterDocument } from './docxExporter';
 
 describe('docxExporter', () => {
-  it('builds a valid .docx archive with optional cover page and multi-day sheets', async () => {
+  it('builds a valid weekly A4 Landscape .docx archive', async () => {
     const config = createDefaultKindy5Class();
     const days: DaySheetPayload[] = [
       {
-        dateSelection: { mode: 'custom' as const, day: '30', month: '11', year: '2026' },
+        dateSelection: { mode: 'blank', day: '', month: '', year: '2026' },
         entries: {
           'k5-01': {
             studentId: 'k5-01',
             dropOffTime: '07h30',
             pickUpTime: '16h30',
-            note: 'Bà ngoại đón',
+            note: 'Bà đón',
           },
         },
-      },
-      {
-        dateSelection: { mode: 'blank' as const, day: '', month: '', year: '2026' },
-        entries: {},
       },
     ];
 
     const doc = buildRegisterDocument(config, days, {
-      includeCoverPage: true,
-      multiDayEnabled: true,
-      multiDayCount: 2,
+      includeCoverPage: false,
+      multiDayEnabled: false,
+      multiDayCount: 5,
       fillPlaceholderOnEmpty: true,
     });
 

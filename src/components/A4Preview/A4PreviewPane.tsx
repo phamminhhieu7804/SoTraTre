@@ -1,19 +1,19 @@
-/** Live A4 paper preview container with zoom and print controls. */
+/** Live A4 Landscape paper preview container with zoom and print controls. */
 
 import { CheckCircle2, Eye, Printer, ZoomIn, ZoomOut } from 'lucide-react';
 import { useState } from 'react';
 import type {
   A4LayoutMetrics,
   ClassConfig,
-  DailyEntry,
   DateSelection,
+  DaySheetPayload,
 } from '../../types';
 import { DailyPageSheet } from './DailyPageSheet';
 
 interface A4PreviewPaneProps {
   activeClass: ClassConfig;
   dateSelection: DateSelection;
-  entries: Record<string, DailyEntry>;
+  weeklyDays: DaySheetPayload[];
   metrics: A4LayoutMetrics;
   fillPlaceholderOnEmpty: boolean;
 }
@@ -21,16 +21,17 @@ interface A4PreviewPaneProps {
 export function A4PreviewPane({
   activeClass,
   dateSelection,
-  entries,
+  weeklyDays,
   metrics,
   fillPlaceholderOnEmpty,
 }: A4PreviewPaneProps) {
-  const [zoom, setZoom] = useState<number>(0.72);
-  const scaledHeightPx = Math.round(1123 * zoom);
+  const [zoom, setZoom] = useState<number>(0.54);
+  const scaledWidthPx = Math.round(1123 * zoom);
+  const scaledHeightPx = Math.round(794 * zoom);
 
   return (
     <section
-      aria-label="Xem trước khổ A4"
+      aria-label="Xem trước khổ A4 nằm ngang"
       className="flex flex-col rounded-lg border border-slate-200 bg-white print:border-none"
     >
       <PreviewHeaderBar
@@ -43,13 +44,13 @@ export function A4PreviewPane({
       <div className="overflow-auto bg-slate-200/75 p-4 print:bg-white print:p-0">
         <div
           className="mx-auto print:h-auto print:w-auto"
-          style={{ width: `${Math.round(794 * zoom)}px`, height: `${scaledHeightPx}px` }}
+          style={{ width: `${scaledWidthPx}px`, height: `${scaledHeightPx}px` }}
         >
           <div
             className="a4-paper-font origin-top-left bg-white text-black shadow-md print:scale-100 print:shadow-none"
             style={{
-              width: '210mm',
-              height: '297mm',
+              width: '297mm',
+              height: '210mm',
               transform: `scale(${zoom})`,
               padding: `${metrics.pageMarginMm}mm`,
             }}
@@ -57,7 +58,7 @@ export function A4PreviewPane({
             <DailyPageSheet
               activeClass={activeClass}
               dateSelection={dateSelection}
-              entries={entries}
+              weeklyDays={weeklyDays}
               metrics={metrics}
               fillPlaceholderOnEmpty={fillPlaceholderOnEmpty}
             />
@@ -84,7 +85,7 @@ function PreviewHeaderBar({
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-800">
           <Eye className="h-4 w-4 text-[#1e3a5f]" />
-          Xem trước A4
+          Xem trước A4 Ngang (Tuần 5 ngày)
         </span>
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -94,7 +95,7 @@ function PreviewHeaderBar({
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          {activeClass.students.length} bé + {activeClass.spareRows} dòng trống (
+          {activeClass.students.length} bé + {activeClass.spareRows} trống (Tên{' '}
           {metrics.fontSizePt}pt • {metrics.fitsSinglePage ? 'Vừa 1 trang A4' : 'Rất dày'}
           )
         </span>
@@ -104,7 +105,7 @@ function PreviewHeaderBar({
         <button
           type="button"
           aria-label="Thu nhỏ trang xem trước"
-          onClick={() => onSetZoom(Math.max(0.45, Number((zoom - 0.1).toFixed(2))))}
+          onClick={() => onSetZoom(Math.max(0.35, Number((zoom - 0.08).toFixed(2))))}
           className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100"
         >
           <ZoomOut className="h-3.5 w-3.5" />
@@ -115,7 +116,7 @@ function PreviewHeaderBar({
         <button
           type="button"
           aria-label="Phóng to trang xem trước"
-          onClick={() => onSetZoom(Math.min(1.15, Number((zoom + 0.1).toFixed(2))))}
+          onClick={() => onSetZoom(Math.min(1.05, Number((zoom + 0.08).toFixed(2))))}
           className="rounded border border-slate-300 p-1 text-slate-600 hover:bg-slate-100"
         >
           <ZoomIn className="h-3.5 w-3.5" />
